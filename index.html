@@ -13,6 +13,7 @@
 <style>
 :root{--logo:#000;--bg:#f2f2f7;--card:#fff;--txt:#1c1c1e;--sub:#8a8a8e;--line:#e5e5ea;--acc:#8b5e34;--ok:#1f9d55;--warn:#d97706;--red:#d63c3c}
 @media (prefers-color-scheme:dark){:root{--logo:#fff;--bg:#000;--card:#1c1c1e;--txt:#f2f2f7;--sub:#98989f;--line:#2c2c2e;--acc:#c8915c;--ok:#34c759;--warn:#ff9f0a;--red:#ff6961}}
+[hidden]{display:none!important}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--txt);font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
 padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 24px) calc(env(safe-area-inset-left) + 16px)}
@@ -114,12 +115,28 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 </div>
 
 <div id="vKayit" hidden>
+ <div id="kOzet" hidden></div>
+ <div id="kAna">
+  <div id="kOzetBtn"></div>
+  <button class="yeniT" id="yUyari" style="margin-top:10px;color:var(--warn)" hidden></button>
   <div id="kTakip"></div>
   <div class="card" id="kAraW" style="margin-top:14px"><div class="row"><input class="t" id="kAra" placeholder="🔍 Müşteri ara" autocomplete="off"></div></div>
   <div id="kBas"></div>
   <div class="card" id="kList"></div>
   <div class="foot" id="kDurum"></div>
   <div class="foot" id="kDepo" style="font-weight:600"></div>
+  <div id="kYedek">
+    <h2>Yedekleme</h2>
+    <div class="card"><div class="row"><label>Son yedek</label><span class="cur" id="ySon">Henüz alınmadı</span></div></div>
+    <button class="copy" id="yAl">📤 Yedek al</button>
+    <button class="copy" id="yYukle" style="margin-top:10px;background:var(--card);color:var(--acc)">📥 Yedek dosyasından geri yükle</button>
+    <button class="geri" id="yMetinAc" style="display:block;margin:6px auto 0;font-size:15px">Yedeği metin olarak yapıştır</button>
+    <input type="file" id="yDosya" accept=".json,application/json,text/plain" hidden>
+    <div id="yMetinW" hidden><div class="card" style="margin-top:10px;padding:12px 16px"><textarea id="yMetin" rows="5" style="width:100%;font:inherit;font-size:14px;color:var(--txt);background:var(--line);border:0;border-radius:8px;padding:8px" placeholder="Yedek metnini buraya yapıştır"></textarea></div><button class="copy" id="yMetinYukle">Metinden geri yükle</button></div>
+    <div class="foot" id="yMsg" style="text-align:center"></div>
+    <div class="foot" style="text-align:center">Yedek; tekliflerini, müşteri klasörlerini, eklediğin ürünleri ve ayarlarını içerir. Geri yüklemede var olan kayıtlara dokunulmaz, sadece eksikler eklenir.</div>
+  </div>
+ </div>
 </div>
 
 <div id="vHesap">
@@ -189,7 +206,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 <button class="copy" id="kaydet">Teklifi kaydet</button>
 <button class="copy" id="cp" style="margin-top:10px;background:var(--card);color:var(--acc)">Müşteri teklifini kopyala</button>
 <div class="foot" style="text-align:center">Kopyalanan metinde minimum fiyat ve maliyet yer almaz.</div>
-<div class="foot" style="text-align:center;margin-top:14px">Sürüm 11</div>
+<div class="foot" style="text-align:center;margin-top:14px">Sürüm 12</div>
 </div>
 </div>
 
@@ -480,6 +497,8 @@ function renderKayit(){
   const G=gruplar();
   $('mList').innerHTML=G.filter(x=>x.key!=='__yok').map(x=>`<option value="${esc(x.ad)}"></option>`).join('');
   if(KLASOR&&!G.some(x=>x.key===KLASOR))KLASOR=null;
+  if(OZETV){$('kAna').hidden=true;$('kOzet').hidden=false;renderOzet();return}
+  $('kAna').hidden=false;$('kOzet').hidden=true;ozetKart();yedekBilgi();
   $('kTakip').hidden=!!KLASOR;
   if(!KAYIT.length){$('kAraW').hidden=true;$('kBas').innerHTML='<h2>Müşteriler</h2>';$('kList').innerHTML='<div class="empty">Henüz kaydedilen teklif yok.<br>Hesapla ekranında "Teklifi kaydet"e dokun.</div>';return}
   if(!KLASOR){
@@ -545,7 +564,7 @@ $('kBas').addEventListener('click',e=>{
 });
 $('kList').addEventListener('click',async e=>{
   const ts=e.target.closest('[data-tksil]');if(ts){guncelle(ts.dataset.tksil,{takip:''});return}
-  const du=e.target.closest('[data-dur]');if(du){if(!du.classList.contains('on'))guncelle(du.dataset.id,{durum:du.dataset.dur});return}
+  const du=e.target.closest('[data-dur]');if(du){if(!du.classList.contains('on'))guncelle(du.dataset.id,{durum:du.dataset.dur,durumT:Date.now()});return}
   const kl=e.target.closest('[data-kl]');if(kl){KLASOR=kl.dataset.kl;renderKayit();window.scrollTo(0,0);return}
   const ac=e.target.dataset.ac,sil=e.target.dataset.sil;
   if(ac){const k=KAYIT.find(x=>x.id===ac);if(!k)return;
@@ -557,6 +576,123 @@ $('kList').addEventListener('click',async e=>{
     if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Silinsin mi?';setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent='Sil'}},3000);return}
     try{if(COL)await COL.doc(sil).delete();else{KAYIT=KAYIT.filter(x=>x.id!==sil);lsSet(KAYIT);renderKayit()}}catch(err){b.textContent='Silinemedi'}}
 });
+
+// ---- Aylık özet ----
+let OZETV=false,OAY=(()=>{const d=new Date();return d.getFullYear()*12+d.getMonth()})();
+let PRIM=0;try{const v=parseFloat(localStorage.getItem('prim'));if(v>=0&&v<=100)PRIM=v}catch(e){}
+const ayNo=t=>{const d=new Date(t);return d.getFullYear()*12+d.getMonth()};
+const ayAd=a=>new Date(Math.floor(a/12),a%12,1).toLocaleDateString('tr-TR',{month:'long',year:'numeric'});
+const satisT=k=>k.durumT||k.t;
+const fy=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:1});
+function ayVeri(a){
+  const verilen=KAYIT.filter(k=>ayNo(k.t)===a);
+  const satilan=KAYIT.filter(k=>dur(k)==='satildi'&&ayNo(satisT(k))===a).sort((x,y)=>satisT(y)-satisT(x));
+  const ciro=satilan.reduce((s,k)=>s+(+k.opt||0),0);
+  const kar=satilan.reduce((s,k)=>s+((+k.opt||0)-(+k.normal||0)/(+k.bol||2.2)),0);
+  const ortInd=satilan.length?satilan.reduce((s,k)=>s+(+k.ind||0),0)/satilan.length:0;
+  const bekleyen=verilen.filter(k=>dur(k)==='bekliyor'),vazgecen=verilen.filter(k=>dur(k)==='vazgecti');
+  const musteri=new Set(verilen.map(mKey)).size;
+  const oran=verilen.length?Math.round(verilen.filter(k=>dur(k)==='satildi').length/verilen.length*100):0;
+  return {verilen,satilan,ciro,kar,ortInd,bekleyen,vazgecen,musteri,oran,potansiyel:bekleyen.reduce((s,k)=>s+(+k.opt||0),0)};
+}
+function ozetKart(){
+  if(KLASOR||!KAYIT.length){$('kOzetBtn').innerHTML='';return}
+  const a=ayNo(Date.now()),v=ayVeri(a);
+  $('kOzetBtn').innerHTML=`<button class="yeniT" id="oAc" style="margin-top:12px;text-align:left;display:flex;justify-content:space-between;align-items:center"><span>📊 ${ayAd(a)} özeti<br><span class="s" style="font-weight:400">${v.satilan.length} satış · ${tl(v.ciro)} ciro · ${v.verilen.length} teklif</span></span><span class="ch">›</span></button>`;
+}
+function renderOzet(){
+  const v=ayVeri(OAY),simdi=ayNo(Date.now());
+  const satir=(a,b,c)=>`<div class="row"><label>${a}</label><span class="v"${c?` style="color:${c}"`:''}>${b}</span></div>`;
+  $('kOzet').innerHTML=`<button class="geri" id="oGeri">‹ Kaydedilenler</button>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin:12px 0 4px">
+      <button class="tkSil" id="oOnce" style="color:var(--acc);font-size:20px">‹</button>
+      <div style="font-size:20px;font-weight:700">📊 ${ayAd(OAY)}</div>
+      <button class="tkSil" id="oSonra" style="color:var(--acc);font-size:20px;${OAY>=simdi?'visibility:hidden':''}">›</button>
+    </div>
+    <h2>Satışlar</h2>
+    <div class="card">
+      ${satir('Satılan teklif',v.satilan.length)}
+      ${satir('Ciro',tl(v.ciro),'var(--ok)')}
+      ${S.gizli?'':satir('Kâr',tl(v.kar),v.kar<0?'var(--red)':'var(--ok)')}
+      ${satir('Ortalama indirim',v.satilan.length?'%'+fy.format(v.ortInd):'—')}
+      ${PRIM>0?satir(`Prim (ciro × %${fy.format(PRIM)})`,tl(v.ciro*PRIM/100),'var(--acc)'):''}
+    </div>
+    <h2>Teklifler</h2>
+    <div class="card">
+      ${satir('Verilen teklif',`${v.verilen.length} <span class="cur">(${v.musteri} müşteri)</span>`)}
+      ${satir('Satışa dönüşen',v.verilen.length?'%'+v.oran:'—')}
+      ${satir('Bekleyen',`${v.bekleyen.length} <span class="cur">· ${tl(v.potansiyel)}</span>`,'var(--warn)')}
+      ${satir('Vazgeçilen',v.vazgecen.length,'var(--red)')}
+    </div>
+    <h2>Bu ayın satışları</h2>
+    <div class="card">${v.satilan.length?v.satilan.map(k=>`<button class="kf" data-okl="${esc(mKey(k))}"><span class="ic">🟢</span><span class="mt"><b>${esc(mAd(k)||'İsimsiz Müşteri')}</b><span class="s">${esc(k.ad||'İsimsiz ürün')} · ${new Date(satisT(k)).toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span></span><span class="v">${tl(k.opt)}</span></button>`).join(''):'<div class="empty">Bu ay satıldı olarak işaretlenen teklif yok.</div>'}</div>
+    <h2>Prim</h2>
+    <div class="card"><div class="row"><label>Prim oranı (cironun yüzdesi)</label><span class="cur">%</span><input class="n" id="oPrim" inputmode="decimal" placeholder="0" value="${PRIM?fy.format(PRIM):''}" style="width:70px"></div></div>
+    <div class="foot">Satışlar, teklifin "Satıldı" olarak işaretlendiği aya yazılır. Verilen teklifler kaydedildiği aya göre sayılır.</div>`;
+}
+$('kOzetBtn').addEventListener('click',e=>{if(e.target.closest('#oAc')){OZETV=true;OAY=ayNo(Date.now());renderKayit();window.scrollTo(0,0)}});
+$('kOzet').addEventListener('click',e=>{
+  const id=e.target.id;
+  if(id==='oGeri'){OZETV=false;renderKayit();window.scrollTo(0,0)}
+  if(id==='oOnce'){OAY--;renderOzet()}
+  if(id==='oSonra'&&OAY<ayNo(Date.now())){OAY++;renderOzet()}
+  const kl=e.target.closest('[data-okl]');if(kl){OZETV=false;KLASOR=kl.dataset.okl;renderKayit();window.scrollTo(0,0)}
+});
+$('kOzet').addEventListener('change',e=>{if(e.target.id==='oPrim'){PRIM=Math.max(0,Math.min(100,num(e.target.value)));try{localStorage.setItem('prim',PRIM)}catch(err){}renderOzet()}});
+
+// ---- Yedekleme ----
+let SONYEDEK=0;try{SONYEDEK=+localStorage.getItem('sonYedek')||0}catch(e){}
+function yedekBilgi(){
+  $('kYedek').hidden=!!KLASOR;
+  $('ySon').textContent=SONYEDEK?tarih(SONYEDEK):'Henüz alınmadı';
+  const gun=SONYEDEK?Math.floor((Date.now()-SONYEDEK)/864e5):null;
+  const uyar=(KAYIT.length>=3||URUN.length)&&(gun===null||gun>=7);
+  $('yUyari').hidden=!uyar||!!KLASOR;
+  $('yUyari').textContent=gun===null?'💾 Kayıtlarının hiç yedeği yok. Yedek al ›':`💾 Son yedeğin ${gun} gün önce. Yeni yedek al ›`;
+}
+function yedekVeri(){return {tip:'sitare-yedek',v:1,tarih:new Date().toISOString(),kayitlar:KAYIT.map(k=>({...k})),urunler:URUN.map(u=>({...u})),ayarlar:{maks:S.max,bolen:S.bol,kkkat:S.kk,mgizli:S.gizli,prim:PRIM}}}
+function yedekTamam(){SONYEDEK=Date.now();try{localStorage.setItem('sonYedek',SONYEDEK)}catch(e){}yedekBilgi()}
+$('yAl').onclick=async()=>{
+  const txt=JSON.stringify(yedekVeri()),ad='sitare-yedek-'+bugun()+'.json',m=$('yMsg');
+  try{
+    const f=new File([txt],ad,{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Sitare Teklif yedeği'});yedekTamam();m.textContent=`✓ Yedek dosyası paylaşıldı. "Dosyalar'a Kaydet" ya da WhatsApp'ta kendine gönder.`;return}
+  }catch(err){if(err&&err.name==='AbortError'){m.textContent='Yedek alma iptal edildi.';return}}
+  try{await navigator.clipboard.writeText(txt);yedekTamam();m.textContent=`✓ Yedek kopyalandı. Notlar'a ya da WhatsApp'ta kendine yapıştırıp sakla.`}
+  catch(err){$('yMetinW').hidden=false;$('yMetin').value=txt;$('yMetin').select();m.textContent='Yedek aşağıda. Basılı tutup kopyala ve bir yere yapıştırıp sakla.';yedekTamam()}
+};
+$('yYukle').onclick=()=>{$('yDosya').value='';$('yDosya').click()};
+$('yMetinAc').onclick=()=>{$('yMetinW').hidden=!$('yMetinW').hidden;if(!$('yMetinW').hidden){$('yMetin').value='';$('yMetin').focus()}};
+$('yDosya').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{await yedekYukle(await f.text())}catch(err){$('yMsg').textContent='Dosya okunamadı.'}});
+$('yMetinYukle').onclick=()=>yedekYukle($('yMetin').value);
+async function yedekYukle(txt){
+  const m=$('yMsg');let d=null;
+  try{d=JSON.parse(String(txt).slice(String(txt).indexOf('{'),String(txt).lastIndexOf('}')+1))}catch(err){}
+  if(!d||d.tip!=='sitare-yedek'){m.textContent='Bu bir Sitare Teklif yedeği değil ya da eksik kopyalanmış.';return}
+  const kv=new Set(KAYIT.map(k=>k.id)),uv=new Set(URUN.map(u=>u.id));
+  let ke=0,ue=0,var_=0;
+  try{
+    for(const k of (Array.isArray(d.kayitlar)?d.kayitlar:[])){
+      if(!k||!k.id||typeof k.normal!=='number'){continue}
+      if(kv.has(k.id)){var_++;continue}
+      const {id,...r}=k;
+      if(COL)await COL.doc(id).set(r);else{KAYIT=[{id,...r},...KAYIT].sort((a,b)=>b.t-a.t);lsSet(KAYIT)}
+      ke++;
+    }
+    for(const u of (Array.isArray(d.urunler)?d.urunler:[])){
+      if(!u||!u.id||!u.ad){continue}
+      if(uv.has(u.id)){var_++;continue}
+      const {id,...r}=u;await urunYaz(id,r);ue++;
+    }
+    const a=d.ayarlar||{};
+    if(a.maks)setMax(+a.maks);if(a.bolen)setBol(+a.bolen);if(a.kkkat)setKk(+a.kkkat);
+    if(typeof a.prim==='number'){PRIM=a.prim;try{localStorage.setItem('prim',PRIM)}catch(err){}}
+    m.textContent=`✓ ${ke} teklif ve ${ue} ürün geri yüklendi.${var_?` ${var_} kayıt zaten vardı, dokunulmadı.`:''}`;
+    $('yMetinW').hidden=true;
+  }catch(err){m.textContent='Geri yükleme yarıda kaldı, tekrar dene. Zaten yüklenenler iki kez eklenmez.'}
+  renderKayit();uGoster();
+}
+$('yUyari').onclick=()=>{const y=$('kYedek');if(y.scrollIntoView)y.scrollIntoView({behavior:'smooth'})};
 
 // Kalıcı depolama (Claude hesabına bağlı, cihazlar arası)
 const durum=(m,ok)=>{$('kDepo').textContent=m;$('kDepo').style.color=ok?'var(--ok)':'var(--sub)'};
@@ -594,7 +730,7 @@ function yerelMod(){if(UNSUB){try{UNSUB()}catch(e){}UNSUB=null}if(UUNSUB){try{UU
 
 renderParcalar();renderChips();hesap();renderKayit();
 // ---- Otomatik güncelleme (sadece GitHub sürümü) ----
-const SURUM='11';
+const SURUM='12';
 (async()=>{
   let ust=false;try{ust=window.top===window.self}catch(e){}
   if(!ust||!window.fetch)return;
