@@ -102,6 +102,9 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .kr:last-child{border-bottom:0}.kr .kl{color:var(--sub);font-size:13px}
 .ksec{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--acc);margin-bottom:6px}
 .ksec input{width:20px;height:20px;accent-color:var(--acc)}
+.pisk{display:flex;align-items:center;gap:6px;margin-top:8px}
+.pisk input{width:72px;text-align:center;background:var(--line);border-radius:8px;padding:5px 6px;font-size:15px}
+.pisk input.var{background:var(--acc);color:#fff;font-weight:600}
 .copy{display:block;width:100%;margin-top:18px;padding:14px;border:0;border-radius:12px;background:var(--acc);color:#fff;font:inherit;font-weight:600}
 </style>
 </head>
@@ -169,11 +172,13 @@ input[type=range]{width:100%;accent-color:var(--acc)}
     <div id="plist"></div>
   </div>
   <div class="foot">Parçaların toplamı: <b id="ptot">0 ₺</b></div>
+  <div class="foot">Bir parçaya ayrı indirim yazmazsan aşağıdaki genel indirim uygulanır.</div>
+  <button class="geri" id="iskSifir" hidden style="font-size:15px;padding:6px 4px 0">↺ Parça indirimlerini sıfırla</button>
 </div>
 
 <h2>İndirim Oranı</h2>
 <div class="card">
-  <div class="row"><label>İndirim</label><span class="big" id="yz">%10</span></div>
+  <div class="row"><label id="yzl">İndirim</label><span class="big" id="yz">%10</span></div>
   <div style="padding:6px 16px 4px"><input type="range" id="sl" min="0" max="35" step="1" value="10"></div>
   <div class="chips" id="chips"></div>
 </div>
@@ -182,6 +187,8 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 <h2>Teklif</h2>
 <div class="card">
   <div class="row"><label>Normal fiyat</label><span class="v" id="rN">0 ₺</span></div>
+  <div class="row" id="rGr" hidden><label id="rGl" style="font-size:15px"></label><span class="v" style="font-size:15px;text-align:right" id="rG"></span></div>
+  <div class="row" id="rAr" hidden><label id="rAl" style="font-size:15px"></label><span class="v" style="font-size:15px;text-align:right" id="rA"></span></div>
   <div class="row"><label id="rIl">İndirim tutarı (%10)</label><span class="v" style="color:var(--red)" id="rI">−0 ₺</span></div>
   <div class="res"><small>OPTİMUM TEKLİF (çıkan fiyat)</small><div class="opt" id="rO">0 ₺</div><div class="kk"><span class="kkl">Kredi kartı ile (÷ 0,87)</span><b id="rOk">0 ₺</b></div></div>
   <div class="res"><small id="rMl">MİNİMUM TEKLİF (%35 – son fiyat)</small><div class="min" id="rM">0 ₺</div><div class="kk"><span class="kkl">Kredi kartı ile (÷ 0,87)</span><b id="rMk">0 ₺</b></div></div>
@@ -219,7 +226,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 <div class="foot" id="ekipNot" hidden style="text-align:center">👥 Kaydettiğin teklifler ve durumları ekip tablosuna da gönderilir.</div>
 <button class="copy" id="cp" style="margin-top:10px;background:var(--card);color:var(--acc)">Müşteri teklifini kopyala</button>
 <div class="foot" style="text-align:center">Kopyalanan metinde minimum fiyat ve maliyet yer almaz.</div>
-<div class="foot" style="text-align:center;margin-top:14px">Sürüm 14</div>
+<div class="foot" style="text-align:center;margin-top:14px">Sürüm 18</div>
 </div>
 </div>
 
@@ -238,6 +245,13 @@ const fmt=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:0});
 const tl=v=>fmt.format(Math.round(v))+' ₺';
 const num=s=>{s=String(s).replace(/\s|₺/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');const n=parseFloat(s);return isNaN(n)?0:n};
 const indirimli=(f,y)=>f*(1-y/100);
+const f1=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:1});
+const iskVar=p=>p&&p.isk!==undefined&&p.isk!==null&&p.isk!=='';
+const pIsk=(p,g,mx)=>iskVar(p)?Math.min(+p.isk,mx):g;
+const pTeklif=(p,g,mx)=>indirimli(pt(p),pIsk(p,g,mx));
+const ozelIsk=()=>S.mod==='parca'&&S.parcalar.some(p=>p.f>0&&iskVar(p));
+function topTeklif(){const y=gInd();return S.mod==='parca'?S.parcalar.filter(p=>p.f>0).reduce((a,p)=>a+pTeklif(p,y,S.max),0):indirimli(normal(),y)}
+const indG=k=>k.efInd!=null?'ort. %'+f1.format(k.efInd):'%'+k.ind;
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 function normal(){return S.mod==='takim'?num($('tf').value):S.parcalar.reduce((a,p)=>a+pt(p),0)}
@@ -245,16 +259,22 @@ function gInd(){return Math.min(S.ind,S.max)}
 
 function renderParcalar(){
   $('pc').textContent=S.parcalar.length;
-  $('plist').innerHTML=S.parcalar.map((p,i)=>`<div class="prow"><input class="t" data-i="${i}" data-k="ad" placeholder="Parça ${i+1} (ör. Sandalye)" value="${esc(p.ad)}"><div class="pline"><div class="adet"><button data-op="-1" data-i="${i}" aria-label="Azalt">−</button><input data-i="${i}" data-k="adet" inputmode="numeric" value="${ad_(p)}" aria-label="Adet"><button data-op="1" data-i="${i}" aria-label="Artır">+</button></div><span class="cur">adet ×</span><input class="n" data-i="${i}" data-k="f" inputmode="decimal" placeholder="Birim fiyat" value="${p.f?fmt.format(p.f):''}"><span class="cur">₺</span></div><div class="ptl" id="pt${i}"></div></div>`).join('');
+  $('plist').innerHTML=S.parcalar.map((p,i)=>`<div class="prow"><input class="t" data-i="${i}" data-k="ad" placeholder="Parça ${i+1} (ör. Sandalye)" value="${esc(p.ad)}"><div class="pline"><div class="adet"><button data-op="-1" data-i="${i}" aria-label="Azalt">−</button><input data-i="${i}" data-k="adet" inputmode="numeric" value="${ad_(p)}" aria-label="Adet"><button data-op="1" data-i="${i}" aria-label="Artır">+</button></div><span class="cur">adet ×</span><input class="n" data-i="${i}" data-k="f" inputmode="decimal" placeholder="Birim fiyat" value="${p.f?fmt.format(p.f):''}"><span class="cur">₺</span></div><div class="pisk"><span class="cur">Parça indirimi %</span><input data-i="${i}" data-k="isk" inputmode="decimal" placeholder="%${gInd()}" value="${iskVar(p)?f1.format(p.isk):''}" class="${iskVar(p)?'var':''}" aria-label="Parça indirimi"><span class="ptl" id="pt${i}" style="flex:1;margin:0"></span></div></div>`).join('');
 }
 function renderChips(){
   $('chips').innerHTML=[5,10,15,20,25,30,35].filter(y=>y<=S.max).map(y=>`<button data-y="${y}" class="${gInd()===y?'on':''}">%${y}</button>`).join('');
 }
 function hesap(){
-  const N=normal(),y=gInd(),O=indirimli(N,y),M=indirimli(N,S.max);
+  const N=normal(),y=gInd(),O=topTeklif(),M=indirimli(N,S.max),oz=ozelIsk(),ef=N?(1-O/N)*100:y;
   $('sl').max=S.max;$('sl').value=y;$('yz').textContent='%'+y;
   $('mx1').textContent=$('mx2').textContent='%'+S.max;
-  $('rN').textContent=tl(N);$('rIl').textContent=`İndirim tutarı (%${y})`;$('rI').textContent='−'+tl(N-O);
+  $('rN').textContent=tl(N);$('rIl').textContent=oz?`Toplam indirim (ort. %${f1.format(ef)})`:`İndirim tutarı (%${y})`;
+  $('rGr').hidden=$('rAr').hidden=!oz;
+  if(oz){const D=S.parcalar.filter(p=>p.f>0),fG=indirimli(N,y),fA=D.reduce((a,p)=>a+(iskVar(p)?pTeklif(p,y,S.max):pt(p)),0),n=D.filter(iskVar).length;
+    const yaz=(el,v)=>{$(el).innerHTML=`${tl(v)}<br><span style="color:var(--red);font-size:13px;font-weight:400">−${tl(N-v)} (%${f1.format(N?(1-v/N)*100:0)})</span>`};
+    $('rGr').hidden=false;$('rGl').textContent=`Sadece genel indirimle (%${y}, tüm parçalara)`;yaz('rG',fG);
+    $('rAl').textContent=`Sadece parça indirimleriyle (${n} parça, diğerleri indirimsiz)`;yaz('rA',fA);}
+  $('yzl').textContent=oz?(S.parcalar.some(p=>p.f>0&&!iskVar(p))?'Genel indirim (ayrı indirimsiz parçalar)':'Genel indirim (şu an hiçbir parçaya uygulanmıyor)'):'İndirim';$('iskSifir').hidden=!oz;document.querySelectorAll('#plist [data-k="isk"]').forEach(e=>e.placeholder='%'+y);$('rI').textContent='−'+tl(N-O);
   $('rO').textContent=tl(O);$('rMl').textContent=`MİNİMUM TEKLİF (%${S.max} – son fiyat)`;$('rM').textContent=tl(M);
   $('rP').textContent=tl(O-M);
   $('rOk').textContent=tl(O/S.kk);$('rMk').textContent=tl(M/S.kk);
@@ -262,10 +282,10 @@ function hesap(){
   const C=N/S.bol;$('kM').textContent=tl(C);kar('kO','kOp',O-C,C);kar('kN','kNp',M-C,C);
   $('bl1').textContent=`(÷ ${fb.format(S.bol)})`;$('bl2').textContent=fb.format(S.bol);
   $('mWrap').hidden=S.gizli;$('mg').textContent=S.gizli?'Göster':'Gizle';$('ptot').textContent=tl(S.parcalar.reduce((a,p)=>a+pt(p),0));
-  S.parcalar.forEach((p,i)=>{const e=$('pt'+i);if(e)e.textContent=ad_(p)>1&&p.f>0?`${ad_(p)} adet × ${tl(p.f)} = ${tl(pt(p))}`:''});
+  S.parcalar.forEach((p,i)=>{const e=$('pt'+i);if(e)e.textContent=p.f>0?(ad_(p)>1?`${ad_(p)} × ${tl(p.f)} = ${tl(pt(p))} → `:'→ ')+tl(pTeklif(p,y,S.max)):''});
   const dolu=S.parcalar.map((p,i)=>({...p,i})).filter(p=>p.f>0);
   $('ppWrap').hidden=!(S.mod==='parca'&&dolu.length);
-  $('pp').innerHTML=dolu.map(p=>{const T=pt(p),a=ad_(p);return `<div class="pp"><b>${esc(p.ad||'Parça '+(p.i+1))}${a>1?` × ${a}`:''}</b>${a>1?`<div class="l" style="font-size:13px;color:var(--sub)"><span>Adet başı: ${tl(p.f)}</span><span>Adet başı teklif: ${tl(indirimli(p.f,y))}</span></div>`:''}<div class="l"><span>Normal: ${tl(T)}</span><span style="color:var(--ok)">Teklif: ${tl(indirimli(T,y))}</span></div><div class="l" style="font-size:13px"><span style="color:var(--warn)">Minimum: ${tl(indirimli(T,S.max))}</span><span style="color:var(--sub)">KK: ${tl(indirimli(T,y)/S.kk)}</span></div>${S.gizli?'':`<div class="l" style="font-size:13px;color:var(--sub)"><span>Geliş: ${tl(T/S.bol)}</span><span>Kâr: ${tl(indirimli(T,y)-T/S.bol)}</span></div>`}</div>`}).join('');
+  $('pp').innerHTML=dolu.map(p=>{const T=pt(p),a=ad_(p),pi=pIsk(p,y,S.max),PT=indirimli(T,pi);return `<div class="pp"><b>${esc(p.ad||'Parça '+(p.i+1))}${a>1?` × ${a}`:''} <span class="s" style="font-weight:400">· %${f1.format(pi)}${iskVar(p)?' (ayrı)':''}</span></b>${a>1?`<div class="l" style="font-size:13px;color:var(--sub)"><span>Adet başı: ${tl(p.f)}</span><span>Adet başı teklif: ${tl(indirimli(p.f,pi))}</span></div>`:''}<div class="l"><span>Normal: ${tl(T)}</span><span style="color:var(--ok)">Teklif: ${tl(PT)}</span></div><div class="l" style="font-size:13px"><span style="color:var(--warn)">Minimum: ${tl(indirimli(T,S.max))}</span><span style="color:var(--sub)">KK: ${tl(PT/S.kk)}</span></div>${S.gizli?'':`<div class="l" style="font-size:13px;color:var(--sub)"><span>Geliş: ${tl(T/S.bol)}</span><span>Kâr: ${tl(PT-T/S.bol)}</span></div>`}</div>`}).join('');
   document.querySelectorAll('#chips button').forEach(b=>b.classList.toggle('on',+b.dataset.y===y));
 }
 function setMod(m){S.mod=m;$('mT').classList.toggle('on',m==='takim');$('mP').classList.toggle('on',m==='parca');$('takim').hidden=m!=='takim';$('parca').hidden=m!=='parca';hesap()}
@@ -278,9 +298,10 @@ $('sl').addEventListener('input',e=>{S.ind=+e.target.value;hesap()});
 $('chips').addEventListener('click',e=>{const y=e.target.dataset.y;if(y){S.ind=+y;hesap()}});
 $('pa').onclick=()=>{if(S.parcalar.length<20){S.parcalar.push({ad:'',f:0,adet:1});renderParcalar();hesap()}};
 $('pm').onclick=()=>{if(S.parcalar.length>1){S.parcalar.pop();renderParcalar();hesap()}};
-$('plist').addEventListener('input',e=>{const t=e.target,i=+t.dataset.i;if(t.dataset.k==='ad')S.parcalar[i].ad=t.value;else if(t.dataset.k==='adet')S.parcalar[i].adet=Math.min(999,Math.max(1,parseInt(t.value)||1));else if(t.dataset.k==='f')S.parcalar[i].f=num(t.value);hesap()});
+$('plist').addEventListener('input',e=>{const t=e.target,i=+t.dataset.i;if(t.dataset.k==='ad')S.parcalar[i].ad=t.value;else if(t.dataset.k==='adet')S.parcalar[i].adet=Math.min(999,Math.max(1,parseInt(t.value)||1));else if(t.dataset.k==='f')S.parcalar[i].f=num(t.value);else if(t.dataset.k==='isk'){const v=t.value.trim();if(v==='')delete S.parcalar[i].isk;else S.parcalar[i].isk=Math.max(0,Math.min(S.max,num(v)));t.classList.toggle('var',v!=='')}hesap()});
 $('plist').addEventListener('click',e=>{const b=e.target.closest('button[data-op]');if(!b)return;const i=+b.dataset.i,p=S.parcalar[i];p.adet=Math.min(999,Math.max(1,ad_(p)+(+b.dataset.op)));const inp=b.parentNode.querySelector('input');if(inp)inp.value=p.adet;hesap()});
-$('plist').addEventListener('focusout',e=>{const t=e.target;if(t.dataset.k==='f'){const n=S.parcalar[+t.dataset.i].f;t.value=n?fmt.format(n):''}if(t.dataset.k==='adet')t.value=ad_(S.parcalar[+t.dataset.i])});
+$('plist').addEventListener('focusout',e=>{const t=e.target;if(t.dataset.k==='f'){const n=S.parcalar[+t.dataset.i].f;t.value=n?fmt.format(n):''}if(t.dataset.k==='adet')t.value=ad_(S.parcalar[+t.dataset.i]);if(t.dataset.k==='isk'){const q=S.parcalar[+t.dataset.i];t.value=iskVar(q)?f1.format(q.isk):''}});
+$('iskSifir').onclick=()=>{S.parcalar.forEach(p=>delete p.isk);renderParcalar();hesap()};
 function setBol(v){S.bol=Math.round(Math.max(1,Math.min(5,v))*10)/10;try{localStorage.setItem('bolen',S.bol)}catch(e){}hesap()}
 $('bm').onclick=()=>setBol(S.bol-0.1);$('ba').onclick=()=>setBol(S.bol+0.1);
 $('mg').onclick=()=>{S.gizli=!S.gizli;try{localStorage.setItem('mgizli',S.gizli?'1':'0')}catch(e){}hesap();renderKayit()};
@@ -288,8 +309,10 @@ $('xm').onclick=()=>setMax(S.max-1);$('xa').onclick=()=>setMax(S.max+1);
 $('clr').onclick=()=>{DUZ=null;duzGoster();$('ad').value='';$('musteri').value='';$('takip').value='';$('not').value='';$('tf').value='';S.parcalar=[{ad:'',f:0,adet:1},{ad:'',f:0,adet:1}];S.ind=10;renderParcalar();renderChips();hesap()};
 $('cp').onclick=async()=>{
   const y=gInd(),N=normal();let s=`Sitare Mobilya – ${$('ad').value||'Teklif'}\n`;
-  if(S.mod==='parca')S.parcalar.forEach((p,i)=>{if(p.f>0)s+=`• ${p.ad||'Parça '+(i+1)}${ad_(p)>1?` (${ad_(p)} adet)`:''}: ${tl(pt(p))} → ${tl(indirimli(pt(p),y))}\n`});
-  s+=`Liste fiyatı: ${tl(N)}\nİndirim: %${y}\nSize özel fiyat: ${tl(indirimli(N,y))}\nKredi kartı ile: ${tl(indirimli(N,y)/S.kk)}`;
+  if(S.mod==='parca')S.parcalar.forEach((p,i)=>{if(p.f>0)s+=`• ${p.ad||'Parça '+(i+1)}${ad_(p)>1?` (${ad_(p)} adet)`:''}: ${tl(pt(p))} → ${tl(pTeklif(p,y,S.max))}${iskVar(p)?` (%${f1.format(pIsk(p,y,S.max))} indirim)`:''}\n`});
+  const O=topTeklif(),oz=ozelIsk();
+  let ek='';if(oz){const D=S.parcalar.filter(p=>p.f>0),fG=indirimli(N,y),fA=D.reduce((a,p)=>a+(iskVar(p)?pTeklif(p,y,S.max):pt(p)),0);ek=`Genel %${y} indirimle: ${tl(fG)}\nSadece ürün indirimleriyle: ${tl(fA)}\n`}
+  s+=`Liste fiyatı: ${tl(N)}\n${oz?ek:'İndirim: %'+y+'\n'}Size özel fiyat: ${tl(O)}\nKredi kartı ile: ${tl(O/S.kk)}`;
   try{await navigator.clipboard.writeText(s);$('cp').textContent='Kopyalandı ✓'}catch(e){$('cp').textContent='Kopyalanamadı'}
   setTimeout(()=>$('cp').textContent='Müşteri teklifini kopyala',1500);
 };
@@ -569,13 +592,13 @@ function renderKayit(){
   if(KMOD==='kars'){$('kList').innerHTML=karsHtml(F);return}
   $('kList').innerHTML=F.items.map(k=>{
     const C=k.normal/k.bol;
-    const parca=(k.parcalar||[]).map(p=>`${esc(p.ad||'Parça')}${ad_(p)>1?` ×${ad_(p)}`:''}: ${tl(pt(p))}`).join(' · ');
+    const parca=(k.parcalar||[]).map(p=>`${esc(p.ad||'Parça')}${ad_(p)>1?` ×${ad_(p)}`:''}: ${tl(pt(p))}${iskVar(p)?` (%${f1.format(p.isk)})`:''}`).join(' · ');
     const m=k.takip?tkMetin(k.takip):null;
     return `<div class="ki" data-d="${dur(k)}">
       ${KMOD==='sec'?`<label class="ksec"><input type="checkbox" data-ksec="${k.id}" ${KSEC.includes(k.id)?'checked':''}> Karşılaştırmaya ekle</label>`:''}<div class="kh"><b>${esc(k.ad||'İsimsiz ürün')}</b><span class="s">${tarih(k.guncT||k.t)}${k.guncT?' · güncellendi':''}</span></div>
       ${k.musteri!==undefined&&k.not?`<div class="s">📝 ${esc(k.not)}</div>`:''}
       ${parca?`<div class="s">${parca}</div>`:''}
-      <div class="l"><span>Liste: ${tl(k.normal)}</span><span style="color:var(--ok);font-weight:600">Teklif: ${tl(k.opt)} (%${k.ind})</span></div>
+      <div class="l"><span>Liste: ${tl(k.normal)}</span><span style="color:var(--ok);font-weight:600">Teklif: ${tl(k.opt)} (${indG(k)})</span></div>
       <div class="l s"><span style="color:var(--warn)">Min: ${tl(k.min)} (%${k.max})</span><span>KK: ${tl(k.opt/k.kk)}</span></div>
       ${S.gizli?'':`<div class="l s"><span>Geliş: ${tl(C)}</span><span>Kâr: ${tl(k.opt-C)}</span></div>`}
       <div class="tk"><span>📅 Takip${m&&dur(k)==='bekliyor'?`: <span class="${m.cls}">${m.txt}</span>`:''}</span><span style="display:flex;gap:6px;align-items:center"><input type="date" data-tk="${k.id}" value="${esc(k.takip||'')}" aria-label="Takip tarihi">${k.takip?`<button class="tkSil" data-tksil="${k.id}">✕ İptal</button>`:''}</span></div>
@@ -627,11 +650,13 @@ let DUZ=null,DUZB='';
 const etiket=r=>`${String(r.musteri!==undefined?r.musteri:r.not||'').trim()||'İsimsiz Müşteri'} · ${r.ad||'İsimsiz ürün'}`;
 function teklifTopla(t){
   const N=normal(),y=gInd();
-  return {t,ad:$('ad').value.trim(),musteri:$('musteri').value.trim(),not:$('not').value.trim(),durum:'bekliyor',takip:$('takip').value||'',mod:S.mod,
-    parcalar:S.mod==='parca'?S.parcalar.filter(p=>p.f>0).map(p=>({ad:p.ad,f:p.f,adet:ad_(p)})):[],
-    normal:N,ind:y,max:S.max,opt:indirimli(N,y),min:indirimli(N,S.max),bol:S.bol,kk:S.kk};
+  const r={t,ad:$('ad').value.trim(),musteri:$('musteri').value.trim(),not:$('not').value.trim(),durum:'bekliyor',takip:$('takip').value||'',mod:S.mod,
+    parcalar:S.mod==='parca'?S.parcalar.filter(p=>p.f>0).map(p=>({ad:p.ad,f:p.f,adet:ad_(p),...(iskVar(p)?{isk:Math.min(+p.isk,S.max)}:{})})):[],
+    normal:N,ind:y,max:S.max,opt:topTeklif(),min:indirimli(N,S.max),bol:S.bol,kk:S.kk};
+  if(ozelIsk()&&N)r.efInd=Math.round((1-r.opt/N)*1000)/10;
+  return r;
 }
-function hesapKayit(r){const N=r.mod==='parca'?(r.parcalar||[]).reduce((a,p)=>a+pt(p),0):(+r.normal||0);r.normal=N;r.opt=indirimli(N,+r.ind||0);r.min=indirimli(N,+r.max||35);return r}
+function hesapKayit(r){const P=r.parcalar||[],N=r.mod==='parca'?P.reduce((a,p)=>a+pt(p),0):(+r.normal||0),g=+r.ind||0,mx=+r.max||35;r.normal=N;r.opt=r.mod==='parca'?P.reduce((a,p)=>a+pTeklif(p,g,mx),0):indirimli(N,g);r.min=indirimli(N,mx);if(r.mod==='parca'&&P.some(iskVar)&&N)r.efInd=Math.round((1-r.opt/N)*1000)/10;else delete r.efInd;return r}
 function yerelYaz(id,r){KAYIT=KAYIT.some(k=>k.id===id)?KAYIT.map(k=>k.id===id?{id,...r}:k):[{id,...r},...KAYIT];lsSet(KAYIT);renderKayit()}
 async function yazKayit(id,r){
   if(COL){try{await COL.doc(id).set(r)}catch(e){if(e&&e.code==='quota_exceeded')throw e;yerelMod();yerelYaz(id,r)}}
@@ -679,7 +704,7 @@ function karsHtml(F){
     ${sat('Ürün',k=>esc(k.ad||'—'))}
     ${sat('Kapsam',k=>k.mod==='parca'?(k.parcalar||[]).map(p=>esc(p.ad)+(ad_(p)>1?' ×'+ad_(p):'')).join(', ')||'—':'Takım fiyatı')}
     ${sat('Liste',k=>tl(k.normal))}
-    ${sat('İndirim',k=>'%'+k.ind)}
+    ${sat('İndirim',k=>indG(k))}
     ${sat('Teklif',k=>`<b style="color:var(--ok)">${tl(k.opt)}</b>${k.opt===enUcuz?'<div class="s">en uygun</div>':''}`)}
     ${sat('Kartla',k=>tl(k.opt/k.kk))}
     ${sat('Minimum',k=>`<span style="color:var(--warn)">${tl(k.min)}</span>`)}
@@ -694,7 +719,7 @@ function karsMetin(F){
   L.forEach((k,i)=>{
     s+=`\nSeçenek ${i+1}: ${k.ad||'Teklif'}\n`;
     if(k.mod==='parca')(k.parcalar||[]).forEach(p=>{s+=`• ${p.ad}${ad_(p)>1?` (${ad_(p)} adet)`:''}\n`});
-    s+=`Liste fiyatı: ${tl(k.normal)}\nSize özel fiyat: ${tl(k.opt)} (%${k.ind} indirim)\nKredi kartı ile: ${tl(k.opt/k.kk)}\n`;
+    s+=`Liste fiyatı: ${tl(k.normal)}\nSize özel fiyat: ${tl(k.opt)} (${indG(k)} indirim)\nKredi kartı ile: ${tl(k.opt/k.kk)}\n`;
   });
   return s.trim();
 }
@@ -818,7 +843,7 @@ function renderEkip(){
   }else{
     const d=DL.find(x=>x.cihaz===EDAN);if(!d){EDAN=null;renderEkip();return}
     $('eBas').innerHTML=bas+`<div style="margin:10px 4px;font-size:22px;font-weight:700">👤 ${esc(d.ad||'İsimsiz cihaz')} <span class="s" style="font-weight:400;font-size:15px">· ${d.L.length} teklif</span></div>`;
-    $('eList').innerHTML=d.L.map(k=>`<div class="ki" data-d="${dur(k)}"><div class="kh"><b>${esc(String(k.musteri!==undefined?k.musteri:k.not||'').trim()||'İsimsiz Müşteri')}</b><span class="s">${tarih(k.guncT||k.t)}</span></div><div class="s">${esc(k.ad||'İsimsiz ürün')}${k.mod==='parca'?' · '+(k.parcalar||[]).length+' parça':''}</div><div class="l"><span>Liste: ${tl(k.normal)}</span><span style="color:var(--ok);font-weight:600">Teklif: ${tl(k.opt)} (%${k.ind})</span></div><div class="l s"><span>${DURAD[dur(k)]}</span><span>${k.takip&&dur(k)==='bekliyor'?'📅 '+tkMetin(k.takip).txt:''}</span></div></div>`).join('');
+    $('eList').innerHTML=d.L.map(k=>`<div class="ki" data-d="${dur(k)}"><div class="kh"><b>${esc(String(k.musteri!==undefined?k.musteri:k.not||'').trim()||'İsimsiz Müşteri')}</b><span class="s">${tarih(k.guncT||k.t)}</span></div><div class="s">${esc(k.ad||'İsimsiz ürün')}${k.mod==='parca'?' · '+(k.parcalar||[]).length+' parça':''}</div><div class="l"><span>Liste: ${tl(k.normal)}</span><span style="color:var(--ok);font-weight:600">Teklif: ${tl(k.opt)} (${indG(k)})</span></div><div class="l s"><span>${DURAD[dur(k)]}</span><span>${k.takip&&dur(k)==='bekliyor'?'📅 '+tkMetin(k.takip).txt:''}</span></div></div>`).join('');
   }
   $('eMsg').textContent=EZAMAN?'Son güncelleme: '+tarih(EZAMAN):'';
 }
@@ -840,7 +865,7 @@ function ayVeri(a){
   const satilan=KAYIT.filter(k=>dur(k)==='satildi'&&ayNo(satisT(k))===a).sort((x,y)=>satisT(y)-satisT(x));
   const ciro=satilan.reduce((s,k)=>s+(+k.opt||0),0);
   const kar=satilan.reduce((s,k)=>s+((+k.opt||0)-(+k.normal||0)/(+k.bol||2.2)),0);
-  const ortInd=satilan.length?satilan.reduce((s,k)=>s+(+k.ind||0),0)/satilan.length:0;
+  const ortInd=satilan.length?satilan.reduce((s,k)=>s+(k.efInd!=null?+k.efInd:+k.ind||0),0)/satilan.length:0;
   const bekleyen=verilen.filter(k=>dur(k)==='bekliyor'),vazgecen=verilen.filter(k=>dur(k)==='vazgecti');
   const musteri=new Set(verilen.map(mKey)).size;
   const oran=verilen.length?Math.round(verilen.filter(k=>dur(k)==='satildi').length/verilen.length*100):0;
@@ -981,7 +1006,7 @@ function yerelMod(){if(UNSUB){try{UNSUB()}catch(e){}UNSUB=null}if(UUNSUB){try{UU
 
 renderParcalar();renderChips();hesap();renderKayit();duzGoster();ekipBaslat();
 // ---- Otomatik güncelleme (sadece GitHub sürümü) ----
-const SURUM='14';
+const SURUM='18';
 (async()=>{
   let ust=false;try{ust=window.top===window.self}catch(e){}
   if(!ust||!window.fetch)return;
